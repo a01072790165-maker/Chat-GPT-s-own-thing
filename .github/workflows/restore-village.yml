@@ -1,0 +1,50 @@
+name: Restore original village-next
+on:
+  push:
+    branches:
+      - restore-village-original
+    paths:
+      - ".restore-trigger"
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out this repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Retrieve original game and assets
+        run: |
+          git clone --depth 1 https://github.com/kcyboy123-png/learning-games-extra.git /tmp/original
+          test -f /tmp/original/village-hanpan/village-next/index.html
+          rm -rf village-next
+          mkdir -p village-next
+          cp -a /tmp/original/village-hanpan/village-next/. village-next/
+      - name: Make the game the site homepage and remove unrelated landing page
+        run: |
+          cat > index.html <<'EOF'
+          <!doctype html>
+          <html lang="ko">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <meta http-equiv="refresh" content="0; url=./village-next/">
+            <title>Village Next</title>
+            <script>location.replace(new URL("./village-next/", location.href).href);</script>
+          </head>
+          <body><p><a href="./village-next/">게임 시작</a></p></body>
+          </html>
+          EOF
+          rm -f style.css
+      - name: Commit restored project
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          rm -f .restore-trigger .github/workflows/restore-village.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Restore original village-next game and assets"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push origin HEAD:restore-village-original
