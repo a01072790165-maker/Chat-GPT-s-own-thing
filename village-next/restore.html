@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eaf1df">
+<title>우리 마을 복구</title>
+<style>
+:root{color-scheme:light;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;background:#f4f1e5;color:#30483b}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px}
+main{width:min(100%,520px);padding:28px;border:1px solid #d8dfcb;border-radius:24px;background:#fffdf5;box-shadow:0 12px 36px #344a3518}
+h1{margin:0 0 12px;font-size:1.55rem}p{line-height:1.7;overflow-wrap:anywhere}
+#status{padding:14px;border-radius:14px;background:#edf3e7}
+button{border:0;border-radius:12px;padding:13px 18px;background:#456d54;color:white;font:inherit;font-weight:700;cursor:pointer}
+small{color:#667568}
+</style>
+</head>
+<body>
+<main>
+<h1>🌱 우리 마을 복구</h1>
+<p id="status">저장 파일을 확인하고 있어요. 기존 기록은 먼저 보존한 뒤 복구합니다.</p>
+<button id="openGame" hidden>복구한 마을 열기</button>
+<p><small>원본 작품 파일은 변경하지 않으며, 저장 데이터 검증에 실패하면 기존 마을을 덮어쓰지 않습니다.</small></p>
+</main>
+<script type="module">
+import {parseSave,serialize} from './core.mjs?v=perf1';
+import {KEY,BACKUP,OWNER} from './app-keys.mjs?v=perf1';
+
+const status=document.getElementById('status');
+const openGame=document.getElementById('openGame');
+try{
+ const packed=location.hash.slice(1);
+ if(!packed)throw new Error('복구 데이터가 주소에 없어요. 전달받은 복구 링크 전체를 열어 주세요.');
+ const base64=packed.replace(/-/g,'+').replace(/_/g,'/');
+ const binary=atob(base64+'='.repeat((4-base64.length%4)%4));
+ const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
+ const saveText=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+ const state=parseSave(saveText);
+ state.paused=true;
+ state.savedAt=Date.now();
+ const normalized=serialize(state);
+
+ const ownerRaw=localStorage.getItem(OWNER);
+ if(ownerRaw){
+  try{
+   const owner=JSON.parse(ownerRaw);
+   if(owner&&Date.now()-owner.at<6000)throw new Error('게임이 다른 탭에서 실행 중이에요. 게임 탭을 완전히 닫은 뒤 복구 링크를 다시 열어 주세요.');
+  }catch(error){if(error instanceof SyntaxError){}else throw error;}
+ }
+
+ const stamp=Date.now().toString();
+ const old=localStorage.getItem(KEY);
+ const oldBackup=localStorage.getItem(BACKUP);
+ const oldCorrupt=localStorage.getItem(BACKUP+'-corrupt');
+ if(oldBackup!==null)localStorage.setItem(BACKUP+'-before-restore-'+stamp,oldBackup);
+ if(oldCorrupt!==null)localStorage.setItem(BACKUP+'-corrupt-before-restore-'+stamp,oldCorrupt);
+ if(old!==null){
+  try{parseSave(old);localStorage.setItem(BACKUP,old);}
+  catch{localStorage.setItem(BACKUP+'-corrupt',old);}
+ }
+ localStorage.setItem(KEY,normalized);
+ if(localStorage.getItem(KEY)!==normalized)throw new Error('저장 확인에 실패했어요. 기존 기록 백업을 확인하고 다시 시도해 주세요.');
+
+ status.textContent='복구가 완료됐어요. 기존 저장 기록은 백업에 보존했고, 우리 마을 데이터도 검증을 통과했어요.';
+ openGame.hidden=false;
+ openGame.addEventListener('click',()=>location.replace('./'));
+}catch(error){
+ status.textContent='복구를 중단했어요: '+(error?.message||String(error))+' 기존 마을은 덮어쓰지 않았어요.';
+}
+</script>
+</body>
+</html>
