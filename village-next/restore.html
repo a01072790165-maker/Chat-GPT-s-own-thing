@@ -34,7 +34,9 @@ try{
  const base64=packed.replace(/-/g,'+').replace(/_/g,'/');
  const binary=atob(base64+'='.repeat((4-base64.length%4)%4));
  const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
- const saveText=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+ if(typeof DecompressionStream==='undefined')throw new Error('이 브라우저는 압축 복구를 지원하지 않아요. Chrome 최신 버전에서 열어 주세요.');
+ const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+ const saveText=new TextDecoder('utf-8',{fatal:true}).decode(await new Response(stream).arrayBuffer());
  const state=parseSave(saveText);
  state.paused=true;
  state.savedAt=Date.now();
