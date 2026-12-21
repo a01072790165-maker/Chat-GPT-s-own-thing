@@ -44,6 +44,17 @@ if(!state){state=startCozyReview(createState());state.money=600;state.sat=50;}
 // Preserve the pre-migration town once before switching the ongoing play style.
 if(!corrupt&&state.cozyV!==1&&raw&&storageOK){try{if(!localStorage.getItem(BACKUP+'-before-cozy'))localStorage.setItem(BACKUP+'-before-cozy',raw);}catch{storageOK=false;}}
 enableCozy(state);
+// Offline earnings: apply existing net cozy income on the next visit.
+// Catch up for at most 24 hours without advancing the calendar or other simulation systems.
+let offlineBonus=0;
+if(raw&&!corrupt&&!viewing&&Number.isFinite(state.savedAt)&&state.savedAt>0){
+ const elapsed=Math.min(24*60*60*1000,Math.max(0,Date.now()-state.savedAt))/1000;
+ if(elapsed>0){
+  const current=metrics(state);
+  offlineBonus=Math.floor(Math.max(0,current.income-current.upkeep)*elapsed*PLAY_SPEED/MONTH);
+  state.money=Math.min(1_000_000_000_000,state.money+offlineBonus);
+ }
+}
 // Explain future earnings once; never rewrite existing funds, buildings or historical results.
 if(raw&&!corrupt){try{if(!localStorage.getItem(KEY+'-duplicates1-notice')){
  const oldIncome=COZY_BASE_INCOME+state.buildings.filter(b=>!b.starter&&!b.closed&&b.progress>=1).reduce((n,b)=>n+COZY_EFFECTS[b.type].income,0),newIncome=COZY_BASE_INCOME+cozyEffects(state).income;
@@ -71,6 +82,7 @@ function save(reason=''){
   storageOK=true;$('saveRecovery').hidden=true;$('saved').textContent='자동 저장됨'+(reason?' · '+reason:'');return true;
  }catch(e){const first=storageOK;storageOK=false;$('saveRecovery').hidden=false;$('saved').textContent=e.name==='QuotaExceededError'?'저장 공간 부족':e.name==='SecurityError'?'브라우저 저장 차단':'저장 재시도 필요';if(first)toast('저장하지 못했어요. 저장 재시도 또는 마을 파일 보관을 눌러 주세요.');return false;}
 }
+if(offlineBonus>0)save('오프라인 수입');
 $('retrySave').onclick=()=>{if(save('다시 확인'))toast('마을을 안전하게 저장했어요.');};
 $('rescueSave').onclick=download;
 function download(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([serialize(state)],{type:'application/json'}));a.download=`지어봐요-동물의숲-${RULE}-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);toast('마을 파일을 내보냈어요.');}
