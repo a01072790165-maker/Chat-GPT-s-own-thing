@@ -148,7 +148,7 @@ function localMetrics(s){const net=network(s),live=s.buildings.filter(b=>b.progr
  const safety=(m<5||fire ? .6 : .2)+(m<5||drain ? .4 : .1);
  const optionEligible=live.filter(b=>s.cozyV===1?UPGRADE_TYPES.includes(b.type):TYPES[b.type].cap||TYPES[b.type].food||TYPES[b.type].education||TYPES[b.type].health||TYPES[b.type].leisure);
  const optionRate=optionEligible.length?optionEligible.filter(b=>b.opts.length).length/optionEligible.length:0;
- const treeBonus=s.buildings.filter(b=>b.type==='avenue').length*.05;
+ const treeBonus=allBuildings(s).filter(b=>b.type==='avenue').length*.05;
  const env=energy*.4+green*.15+(m<2?1:optionRate)*.15+landscaping.score/100*.3+treeBonus;
  const popGoal=Math.min(32+16*Math.min(2,Math.floor(m/12)),12+m*4);
  const D=clamp(clamp(s.pop/popGoal)*(.35-.14*beautyPhase)+service*.30+env*.20+safety*.15+beauty*.14*beautyPhase);
