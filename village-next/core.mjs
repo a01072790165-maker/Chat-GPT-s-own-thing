@@ -148,8 +148,8 @@ function localMetrics(s){const net=network(s),live=s.buildings.filter(b=>b.progr
  const safety=(m<5||fire ? .6 : .2)+(m<5||drain ? .4 : .1);
  const optionEligible=live.filter(b=>s.cozyV===1?UPGRADE_TYPES.includes(b.type):TYPES[b.type].cap||TYPES[b.type].food||TYPES[b.type].education||TYPES[b.type].health||TYPES[b.type].leisure);
  const optionRate=optionEligible.length?optionEligible.filter(b=>b.opts.length).length/optionEligible.length:0;
- const treeBonus=allBuildings(s).filter(b=>b.type==='avenue').length*.05;
- const env=energy*.4+green*.15+(m<2?1:optionRate)*.15+landscaping.score/100*.3+treeBonus;
+ const treeBonus=0;
+ const env=energy*.4+green*.15+(m<2?1:optionRate)*.15+landscaping.score/100*.3;
  const popGoal=Math.min(32+16*Math.min(2,Math.floor(m/12)),12+m*4);
  const D=clamp(clamp(s.pop/popGoal)*(.35-.14*beautyPhase)+service*.30+env*.20+safety*.15+beauty*.14*beautyPhase);
  const Q=clamp(s.sat/100*.50+service*.30+energy*.15+clamp(housing/p)*.05);
@@ -161,13 +161,19 @@ function localMetrics(s){const net=network(s),live=s.buildings.filter(b=>b.progr
 export const factoryPollution=s=>allBuildings(s).reduce((n,b)=>n+(b.progress>=1&&!b.closed?(TYPES[b.type].pollution||0):0),0);
 function applyFactoryPollution(s,v){const penalty=factoryPollution(s);v.factoryPollution=penalty;if(!penalty)return v;v.environmentRaw=clamp(v.environmentRaw-penalty/100);v.environment=Math.round(v.environmentRaw*100);v.targetSat=Math.min(v.targetSat,80+20*v.environmentRaw);return v;}
 export function metrics(s){
- const current=localMetrics(s);if(s.cozyV!==1||!s.otherIsland)return applyFactoryPollution(s,current);
- const other=localMetrics({...s,...s.otherIsland,otherIsland:undefined}),population=totalPopulation(s);
- const env=population?(current.environmentRaw*s.pop+other.environmentRaw*s.otherIsland.pop)/population:(current.environmentRaw+other.environmentRaw)/2;
- current.environmentParts=current.environmentParts.map((n,i)=>population?(n*s.pop+other.environmentParts[i]*s.otherIsland.pop)/population:(n+other.environmentParts[i])/2);
- current.environmentRaw=env;current.environment=Math.round(env*100);
- current.targetSat=Math.min(50+cozyEffects(s).happiness,80+20*env);
- current.upkeep+=other.upkeep;current.income+=other.upkeep;
+ const current=localMetrics(s);
+ if(s.cozyV===1&&s.otherIsland){
+  const other=localMetrics({...s,...s.otherIsland,otherIsland:undefined}),population=totalPopulation(s);
+  const env=population?(current.environmentRaw*s.pop+other.environmentRaw*s.otherIsland.pop)/population:(current.environmentRaw+other.environmentRaw)/2;
+  current.environmentParts=current.environmentParts.map((n,i)=>population?(n*s.pop+other.environmentParts[i]*s.otherIsland.pop)/population:(n+other.environmentParts[i])/2);
+  current.environmentRaw=env;current.environment=Math.round(env*100);
+  current.targetSat=Math.min(50+cozyEffects(s).happiness,80+20*env);
+  current.upkeep+=other.upkeep;current.income+=other.upkeep;
+ }
+ const treeBonus=allBuildings(s).filter(b=>b.type==='avenue').length*.05;
+ current.environmentRaw=clamp(current.environmentRaw+treeBonus);
+ current.environment=Math.round(current.environmentRaw*100);
+ current.environmentParts[4]=treeBonus*100;
  return applyFactoryPollution(s,current);
 }
 export const DEMAND_MONTH={health:2,education:3,leisure:4};
