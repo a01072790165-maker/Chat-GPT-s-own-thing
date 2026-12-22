@@ -137,7 +137,7 @@ function localMetrics(s){const net=network(s),live=s.buildings.filter(b=>b.progr
  const demands=['food',...Object.keys(DEMAND_MONTH).filter(k=>m>=demandMonth(s,k))];
  const all={food,health,education,leisure};const service=demands.reduce((a,k)=>a+all[k],0)/demands.length;
  const landscaping=landscapeMetrics(s,live);
- const green=clamp((live.filter(b=>isGarden(b)&&b.type!=='bench').length*4+6)/p),homes=live.filter(b=>TYPES[b.type].cap),comfort=homes.length?homes.filter(b=>b.opts.includes('ins')||(se===2&&b.opts.includes('shade'))).length/homes.length:0;
+ const green=clamp((live.filter(b=>isGarden(b)&&b.type!=='bench').length*4+live.filter(b=>b.type==='tree'||b.type==='avenue'||TYPES[b.type].garden==='trees').length+6)/p),homes=live.filter(b=>TYPES[b.type].cap),comfort=homes.length?homes.filter(b=>b.opts.includes('ins')||(se===2&&b.opts.includes('shade'))).length/homes.length:0;
  const fire=live.some(b=>b.type==='fire'),drain=live.some(b=>b.type==='drain'),training=m>=6&&calendarMonth(s)===8&&!fire,rain=m>=4&&calendarMonth(s)===6&&!drain;
  const beautyPhase=cityPhase(s),beauty=landscaping.score/100;
  let targetSat=clamp(beautyPhase*beauty*5+35+service*40+energy*15+green*5+comfort*5-(housing<s.pop?20:0)-(training?7:0)-(rain?5:0),0,100);
