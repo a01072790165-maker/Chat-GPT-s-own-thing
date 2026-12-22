@@ -137,7 +137,7 @@ function localMetrics(s){const net=network(s),live=s.buildings.filter(b=>b.progr
  const demands=['food',...Object.keys(DEMAND_MONTH).filter(k=>m>=demandMonth(s,k))];
  const all={food,health,education,leisure};const service=demands.reduce((a,k)=>a+all[k],0)/demands.length;
  const landscaping=landscapeMetrics(s,live);
- const green=clamp((live.filter(b=>isGarden(b)&&b.type!=='bench').length*4+live.filter(b=>b.type==='tree'||b.type==='avenue'||TYPES[b.type].garden==='trees').length+6)/p),homes=live.filter(b=>TYPES[b.type].cap),comfort=homes.length?homes.filter(b=>b.opts.includes('ins')||(se===2&&b.opts.includes('shade'))).length/homes.length:0;
+ const green=clamp((live.filter(b=>isGarden(b)&&b.type!=='bench').length*4+6)/p),homes=live.filter(b=>TYPES[b.type].cap),comfort=homes.length?homes.filter(b=>b.opts.includes('ins')||(se===2&&b.opts.includes('shade'))).length/homes.length:0;
  const fire=live.some(b=>b.type==='fire'),drain=live.some(b=>b.type==='drain'),training=m>=6&&calendarMonth(s)===8&&!fire,rain=m>=4&&calendarMonth(s)===6&&!drain;
  const beautyPhase=cityPhase(s),beauty=landscaping.score/100;
  let targetSat=clamp(beautyPhase*beauty*5+35+service*40+energy*15+green*5+comfort*5-(housing<s.pop?20:0)-(training?7:0)-(rain?5:0),0,100);
@@ -148,13 +148,14 @@ function localMetrics(s){const net=network(s),live=s.buildings.filter(b=>b.progr
  const safety=(m<5||fire ? .6 : .2)+(m<5||drain ? .4 : .1);
  const optionEligible=live.filter(b=>s.cozyV===1?UPGRADE_TYPES.includes(b.type):TYPES[b.type].cap||TYPES[b.type].food||TYPES[b.type].education||TYPES[b.type].health||TYPES[b.type].leisure);
  const optionRate=optionEligible.length?optionEligible.filter(b=>b.opts.length).length/optionEligible.length:0;
- const env=energy*.4+green*.15+(m<2?1:optionRate)*.15+landscaping.score/100*.3;
+ const treeBonus=live.filter(b=>b.type==='tree').length*.05;
+ const env=energy*.4+green*.15+(m<2?1:optionRate)*.15+landscaping.score/100*.3+treeBonus;
  const popGoal=Math.min(32+16*Math.min(2,Math.floor(m/12)),12+m*4);
  const D=clamp(clamp(s.pop/popGoal)*(.35-.14*beautyPhase)+service*.30+env*.20+safety*.15+beauty*.14*beautyPhase);
  const Q=clamp(s.sat/100*.50+service*.30+energy*.15+clamp(housing/p)*.05);
  let welfare=0;
  if(s.cozyV===1){const effect=cozyEffects(s);welfare=effect.welfare;targetSat=Math.min(50+effect.happiness,80+20*clamp(env));income=upkeep+(COZY_BASE_INCOME+effect.income)*MONTH/(60*PLAY_SPEED);}
- return{environmentParts:[energy*40,green*15,(m<2?1:optionRate)*15,landscaping.score*.3],welfare,environmentRaw:clamp(env),environment:Math.round(clamp(env)*100),landscaping,beautyPhase,premium,net,live,production,use,energy,food,health,education,leisure,housing,service,green,comfort,targetSat,income,upkeep,D,Q,score:s.cozyV===1?cozyGrowth(s).score:Math.round(1000*D*Q),demands,popGoal,fire,drain,optionRate,foodCap:sum('food'),healthCap:sum('health'),educationCap:sum('education'),leisureCap:sum('leisure')};
+ return{environmentParts:[energy*40,green*15,(m<2?1:optionRate)*15,landscaping.score*.3,treeBonus*100],welfare,environmentRaw:clamp(env),environment:Math.round(clamp(env)*100),landscaping,beautyPhase,premium,net,live,production,use,energy,food,health,education,leisure,housing,service,green,comfort,targetSat,income,upkeep,D,Q,score:s.cozyV===1?cozyGrowth(s).score:Math.round(1000*D*Q),demands,popGoal,fire,drain,optionRate,foodCap:sum('food'),healthCap:sum('health'),educationCap:sum('education'),leisureCap:sum('leisure')};
 }
 // Evaluate inhabited regions together, so travelling cannot change shared happiness or grades.
 export const factoryPollution=s=>allBuildings(s).reduce((n,b)=>n+(b.progress>=1&&!b.closed?(TYPES[b.type].pollution||0):0),0);
